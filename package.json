@@ -1,0 +1,26 @@
+{
+  "name": "dhondo",
+  "private": true,
+  "description": "Dhondo (ढूंढो): find trusted local professionals. Built by Webrizen AI Labs Pvt Ltd.",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status"
+  },
+  "devDependencies": {
+    "prettier": "3.9.10",
+    "supabase": "2.122.0",
+    "turbo": "2.11.10",
+    "typescript": "7.0.2"
+  }
+}
