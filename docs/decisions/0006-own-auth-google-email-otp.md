@@ -16,6 +16,14 @@ Customers and Captains need a simple, cheap way to sign in. SMS OTP costs money 
 - **Email** is sent with **Nodemailer** over SMTP. Gmail/Workspace SMTP for development and early launch; switch to a bulk provider (Brevo, Amazon SES, Resend) by changing settings only.
 - **Email is not for urgent messages.** New-job alerts and "Captain is on the way" go by push notification.
 
+### Details settled while building (2026-10-29)
+
+- One account can hold several roles. Signing in from the customer or Captain app adds that role.
+- **Admins never sign up.** The first admin is created with `pnpm create-admin <email>`. `ADMIN_EMAIL_DOMAINS` can restrict admin login to company domains.
+- Admin powers only apply in admin-panel sessions.
+- Session length: 90 days (customer and Captain apps) and 12 hours (admin panel), both extended on use.
+- Account deletion (`DELETE /me`) wipes personal data but keeps an anonymised row, so past jobs and reviews keep a valid reference. Admins can't delete themselves.
+
 ## Consequences
 
 - No per-login SMS cost.

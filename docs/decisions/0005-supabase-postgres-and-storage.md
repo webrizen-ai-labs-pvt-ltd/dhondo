@@ -20,4 +20,6 @@ We need a reliable database, location search ("Captains within 5 km"), file stor
 
 - One managed service covers the database and file storage.
 - Database access rules live in the API, not in Supabase row-level security, so the API must check permissions on every route.
+- Supabase automatically exposes the `public` schema through its own REST API. To close that door, **every table has row-level security enabled with no policies** (`.enableRLS()` in the schema). The API connects as the table owner and is not affected. New tables must do the same.
+- Apps import query helpers from `@dhondo/db/orm`, not `drizzle-orm`, so the whole repo uses one drizzle copy.
 - If realtime or queue load grows a lot, we may add Redis later (new decision record).

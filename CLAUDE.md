@@ -21,5 +21,9 @@ Read `README.md` and `docs/architecture.md` first, then the files in `docs/decis
 - TypeScript everywhere, ES modules, imports use the `.ts` extension.
 - Validate all external input (HTTP bodies, env vars) with Zod.
 - Shared types and constants live in `packages/shared`. Database tables live in `packages/db/src/schema`.
-- Every API route gets a test in `apps/api/test` using `app.inject`.
+- Import query helpers (`eq`, `and`, `sql`, ...) from `@dhondo/db/orm`, never from `drizzle-orm` directly.
+- Every new table calls `.enableRLS()` (see ADR 0005). After schema changes, run `pnpm db:generate` and commit the migration.
+- Protect routes with `preHandler: requireAuth()` or `requireAuth('role')`. Throw `errors.*` from `src/lib/errors.ts` for expected failures.
+- Request and response schemas are Zod, shared via `packages/shared` so the apps reuse them. They also feed the `/docs` page.
+- Every API route gets a test in `apps/api/test` using `app.inject` and `createTestApp()` (in-memory PGlite database, fake mailer, fake Google).
 - Run `pnpm typecheck && pnpm test` before declaring work done.

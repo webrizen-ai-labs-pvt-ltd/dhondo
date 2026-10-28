@@ -1,10 +1,11 @@
 import { createDb } from '@dhondo/db';
 import { buildApp } from './app.ts';
 import { loadEnv } from './config/env.ts';
+import { createSmtpMailer } from './lib/mailer.ts';
 
 const env = loadEnv();
 const { db, close: closeDb } = createDb(env.DATABASE_URL);
-const app = await buildApp({ env, db });
+const app = await buildApp({ env, db, mailer: createSmtpMailer(env) });
 
 app.addHook('onClose', async () => {
   await closeDb();

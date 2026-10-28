@@ -67,6 +67,64 @@ stateDiagram-v2
   expired --> [*]
 ```
 
+## Authentication (M1)
+
+Code: `apps/api/src/modules/auth`. Decision: ADR 0006.
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant API
+  participant DB as Postgres
+  participant Mail as Email (SMTP)
+  participant G as Google
+
+  alt Email code
+    App->>API: POST /auth/email/request-code {email}
+    API->>DB: store keyed hash of 6-digit code (10 min)
+    API->>Mail: send code
+    App->>API: POST /auth/email/verify-code {email, code, app}
+  else Google
+    App->>G: Google Sign-In
+    G-->>App: ID token
+    App->>API: POST /auth/google {idToken, app}
+    API->>G: verify token was issued for Dhondo
+  end
+  API->>DB: find or create user, apply role rules, create session
+  API-->>App: accessToken (15 min) + refreshToken (rotating)
+```
+
+**Tables:** `users`, `user_roles`, `auth_identities` (how each user signs in), `email_otps`, `sessions` (one per device), `auth_events` (security log).
+
+**Role rules**
+
+| Signed in from | New user gets        | Existing user                                                           |
+| -------------- | -------------------- | ----------------------------------------------------------------------- |
+| Customer app   | `customer`           | `customer` added if missing                                             |
+| Captain app    | `captain`            | `captain` added if missing                                              |
+| Admin panel    | Refused (no sign-up) | Must already have `admin`, and an email in `ADMIN_EMAIL_DOMAINS` if set |
+
+- Admin powers only count in **admin-panel sessions** (12 hours). An admin using the customer app is just a customer there.
+- Every protected request re-checks the session and account status in the database, so logout, suspension and role changes apply immediately.
+- **Tokens:** the access token (JWT) lasts 15 minutes. The refresh token is rotated on every use; reusing an old one ends that device's session.
+- **Guarding a route:** `preHandler: requireAuth()` for any logged-in user, `requireAuth('admin')` or `requireAuth('captain')` for a role.
+
+## Errors
+
+Every error response has the same shape. Apps branch on `code`, never on `message`:
+
+```json
+{ "error": { "code": "invalid_code", "message": "The code is wrong or has expired" } }
+```
+
+Expected errors are listed in `apps/api/src/lib/errors.ts`.
+
+## Testing
+
+- API tests use `app.inject` (fake HTTP requests; no network).
+- Each test file gets its own **in-memory Postgres (PGlite)** with all migrations applied (`@dhondo/db/testing`). No Docker needed.
+- Email goes to an in-memory mailer, and Google is faked, so tests need no internet.
+
 ## Captain verification levels
 
 | Level     | Checks                           | Can take jobs? | Shown to                                                 |
@@ -87,8 +145,8 @@ stateDiagram-v2
 | #   | Milestone                                              | Status   |
 | --- | ------------------------------------------------------ | -------- |
 | M0  | Monorepo, API skeleton, health checks, docs            | ✅ Done  |
-| M1  | Auth: Google sign-in, email OTP, roles, sessions       | Next     |
-| M2  | Service catalog + keyword search (Hinglish dictionary) |          |
+| M1  | Auth: Google sign-in, email OTP, roles, sessions       | ✅ Done  |
+| M2  | Service catalog + keyword search (Hinglish dictionary) | Next     |
 | M3  | Captain onboarding, KYC uploads, admin approval        |          |
 | M4  | Jobs, broadcast dispatch, realtime updates, push       |          |
 | M5  | Razorpay, Dhondo Plus, direct booking                  |          |
