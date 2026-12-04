@@ -1,4 +1,11 @@
-import { GridFSBucket, MongoClient, ObjectId as ObjectIdCtor, type Collection, type Db, type ObjectId } from 'mongodb';
+import {
+  GridFSBucket,
+  MongoClient,
+  ObjectId as ObjectIdCtor,
+  type Collection,
+  type Db,
+  type ObjectId,
+} from 'mongodb';
 import type {
   AppId,
   CaptainStatus,
@@ -100,7 +107,13 @@ export interface CaptainProfileDoc {
     frontFileId: ObjectId | null;
     selfieFileId: ObjectId | null;
   } | null;
-  history: { status: CaptainStatus; at: Date; note: string | null; by: 'captain' | 'admin'; actorId: ObjectId }[];
+  history: {
+    status: CaptainStatus;
+    at: Date;
+    note: string | null;
+    by: 'captain' | 'admin';
+    actorId: ObjectId;
+  }[];
   ratingSum: number;
   ratingCount: number;
   jobsDone: number;
@@ -194,7 +207,13 @@ export function mongoClient(): Promise<MongoClient> {
   cache.dhondoMongo ??= new MongoClient(env().MONGODB_URI, {
     appName: 'dhondo-api',
     maxPoolSize: 10,
-  }).connect();
+  })
+    .connect()
+    .catch((error) => {
+      // Don't keep a failed connection: a warm server would stay broken until it restarts.
+      cache.dhondoMongo = undefined;
+      throw error;
+    });
   return cache.dhondoMongo;
 }
 

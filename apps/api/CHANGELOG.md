@@ -19,6 +19,10 @@ The website shows this file publicly on `/changelog`, so write for people, not j
 - Your profile now also holds a mobile number, city and area.
 - The admin overview counts Captains waiting for review, jobs and reviews.
 
+### Fixed
+
+- If the database can't be reached, the api tries again on the next request instead of staying down until it restarts.
+
 ## [0.1.0] - 2026-12-04
 
 The first version of the Dhondo api: sign-in, sessions and access control.
