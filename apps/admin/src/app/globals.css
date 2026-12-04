@@ -1,0 +1,4 @@
+@import "@dhondo/ui/styles/globals.css";
+
+/* Scan this app's own files too. */
+@source "..";

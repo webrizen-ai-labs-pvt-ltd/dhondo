@@ -1,33 +1,44 @@
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-
-/** A long random string that is safe to put in a URL or header. */
-export function randomToken(bytes = 32): string {
-  return randomBytes(bytes).toString('base64url');
-}
-
-/** A random numeric code with leading zeros kept, e.g. "004219". */
-export function randomDigits(length: number): string {
-  return randomInt(0, 10 ** length)
-    .toString()
-    .padStart(length, '0');
-}
-
-/** For high-entropy values like refresh tokens, a plain hash is enough. */
-export function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
+import { hmac } from '@noble/hashes/hmac.js';
+import { sha3_256 } from '@noble/hashes/sha3.js';
+import { timingSafeEqual } from 'node:crypto';
 
 /**
- * For low-entropy values like 6-digit codes, a keyed hash: a leaked database alone is not enough
- * to guess the codes, the secret is also needed.
+ * Symmetric crypto used by auth. SHA3-256 and HMAC-SHA3-256 with 256-bit keys
+ * stay strong against quantum computers (Grover's algorithm only halves the
+ * security level, leaving 128 bits).
  */
-export function hmacSha256(secret: string, value: string): string {
-  return createHmac('sha256', secret).update(value).digest('hex');
+
+const encoder = new TextEncoder();
+
+export function randomBytes(length: number): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(length));
 }
 
-/** Compares two hex hashes without leaking how many characters matched through timing. */
+/** 256-bit random token, base64url. Used as the session token. */
+export function randomToken(): string {
+  return Buffer.from(randomBytes(32)).toString('base64url');
+}
+
+/** A uniformly random 6-digit code (rejection sampling, so no digit is more likely). */
+export function randomCode(): string {
+  const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+  for (;;) {
+    const [value] = crypto.getRandomValues(new Uint32Array(1));
+    if (value! < limit) return String(value! % 1_000_000).padStart(6, '0');
+  }
+}
+
+export function sha3Hex(input: string): string {
+  return Buffer.from(sha3_256(encoder.encode(input))).toString('hex');
+}
+
+export function hmacSha3Hex(keyHex: string, message: string): string {
+  return Buffer.from(hmac(sha3_256, Buffer.from(keyHex, 'hex'), encoder.encode(message))).toString('hex');
+}
+
+/** Compares two strings without leaking where they differ through timing. */
 export function safeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a, 'hex');
-  const right = Buffer.from(b, 'hex');
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
 }

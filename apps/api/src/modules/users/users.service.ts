@@ -1,151 +1,213 @@
-import { schema, type Db } from '@dhondo/db';
-import {
-  normalizeIndianPhone,
-  type PublicUser,
-  type SessionInfo,
-  type UserRole,
+import { ObjectId, type Filter } from 'mongodb';
+import type {
+  AdminStats,
+  InviteUserBody,
+  ListUsersQuery,
+  Paginated,
+  PublicUser,
+  Role,
+  UpdateMeBody,
+  UpdateUserBody,
 } from '@dhondo/shared';
-import { and, desc, eq, gt, isNull } from '@dhondo/db/orm';
-import { errors } from '../../lib/errors.ts';
-import type { RequestContext } from '../../lib/request-context.ts';
+import { updateMeBody } from '@dhondo/shared';
+import { toObjectId } from '../../lib/ids';
+import { findCity } from '../catalog/catalog.service';
+import { notify, noticeEmail } from '../../emails/notice';
+import { env } from '../../lib/env';
+import { db, type UserDoc } from '../../lib/db';
+import { ApiError } from '../../lib/http';
+import { revokeAllSessions } from '../auth/session.service';
+import { toPublicUser } from './to-public-user';
 
-const { users, userRoles, authIdentities, sessions, authEvents } = schema;
+export const PAGE_SIZE = 20;
 
-type UserRow = typeof users.$inferSelect;
-
-export function toPublicUser(user: UserRow, roles: UserRole[]): PublicUser {
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    phone: user.phone,
-    avatarUrl: user.avatarUrl,
-    language: user.language,
-    roles,
-    createdAt: user.createdAt.toISOString(),
-  };
+export function parseUserId(id: string): ObjectId {
+  if (!ObjectId.isValid(id)) throw new ApiError(404, 'not_found', 'No one with that id.');
+  return new ObjectId(id);
 }
 
-export async function loadRoles(db: Db, userId: string): Promise<UserRole[]> {
-  const rows = await db
-    .select({ role: userRoles.role })
-    .from(userRoles)
-    .where(eq(userRoles.userId, userId));
-  return rows.map((row) => row.role);
+export async function findUserById(id: ObjectId): Promise<UserDoc | null> {
+  return (await db()).users.findOne({ _id: id });
 }
 
-export async function getPublicUser(db: Db, userId: string): Promise<PublicUser> {
-  const [user] = await db.select().from(users).where(eq(users.id, userId));
-  if (!user) throw errors.notFound('User not found');
-  return toPublicUser(user, await loadRoles(db, userId));
-}
-
-export async function updateUser(
-  db: Db,
-  userId: string,
-  changes: {
-    name?: string | undefined;
-    phone?: string | undefined;
-    language?: 'en' | 'hi' | undefined;
-  },
-): Promise<PublicUser> {
-  const values = {
-    ...(changes.name !== undefined && { name: changes.name }),
-    ...(changes.phone !== undefined && { phone: normalizeIndianPhone(changes.phone) }),
-    ...(changes.language !== undefined && { language: changes.language }),
-  };
-
-  if (Object.keys(values).length > 0) {
-    await db.update(users).set(values).where(eq(users.id, userId));
+/** The signed-in person changes their own name, phone, city or area. */
+export async function updateMe(userId: ObjectId, change: UpdateMeBody): Promise<PublicUser> {
+  const parsed = updateMeBody.parse(change);
+  const set: Partial<UserDoc> = { updatedAt: new Date() };
+  if (parsed.name !== undefined) set.name = parsed.name;
+  if (parsed.phone !== undefined) set.phone = parsed.phone;
+  if (parsed.area !== undefined) set.area = parsed.area;
+  if (parsed.cityId !== undefined) {
+    const city = await findCity(toObjectId(parsed.cityId, 'city'));
+    set.cityId = city._id;
   }
-  return getPublicUser(db, userId);
-}
-
-/** Devices the user is currently logged in on, most recently used first. */
-export async function listActiveSessions(
-  db: Db,
-  userId: string,
-  currentSessionId: string,
-): Promise<SessionInfo[]> {
-  const rows = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.userId, userId),
-        isNull(sessions.revokedAt),
-        gt(sessions.expiresAt, new Date()),
-      ),
-    )
-    .orderBy(desc(sessions.lastUsedAt));
-
-  return rows.map((row) => ({
-    id: row.id,
-    app: row.app,
-    userAgent: row.userAgent,
-    createdAt: row.createdAt.toISOString(),
-    lastUsedAt: row.lastUsedAt.toISOString(),
-    current: row.id === currentSessionId,
-  }));
-}
-
-export async function revokeOwnSession(
-  db: Db,
-  userId: string,
-  sessionId: string,
-  ctx: RequestContext,
-): Promise<void> {
-  const revoked = await db
-    .update(sessions)
-    .set({ revokedAt: new Date(), revokedReason: 'revoked_by_user' })
-    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId), isNull(sessions.revokedAt)))
-    .returning({ id: sessions.id });
-
-  if (revoked.length === 0) throw errors.notFound('Session not found');
-
-  await db.insert(authEvents).values({
-    userId,
-    type: 'session_revoked',
-    ip: ctx.ip,
-    userAgent: ctx.userAgent,
-    metadata: { sessionId },
-  });
+  const user = await (await db()).users.findOneAndUpdate(
+    { _id: userId },
+    { $set: set },
+    { returnDocument: 'after' },
+  );
+  if (!user) throw new ApiError(404, 'not_found', 'Your account no longer exists.');
+  return toPublicUser(user);
 }
 
 /**
- * Deletes an account as app stores require: personal data is wiped and every device is logged out.
- * The row itself stays (anonymised) so past jobs and reviews keep a valid reference.
+ * An admin adds someone by email with the roles they should have. If the
+ * person already has an account, the roles are added to it. They sign in
+ * with a code as usual.
  */
-export async function deleteAccount(db: Db, userId: string, ctx: RequestContext): Promise<void> {
-  const roles = await loadRoles(db, userId);
-  if (roles.includes('admin')) {
-    throw errors.forbidden('Admin accounts must be removed by another admin');
+export async function inviteUser(body: InviteUserBody): Promise<{ user: PublicUser; created: boolean }> {
+  const result = await addUserWithRoles(body);
+  const links: Record<Role, { label: string; url: string }> = {
+    admin: { label: 'the Dhondo admin panel', url: env().ADMIN_URL },
+    captain: { label: 'the Dhondo Captain app', url: env().CAPTAIN_URL },
+    customer: { label: 'Dhondo', url: env().WEB_URL },
+  };
+  const main = body.roles.includes('admin') ? 'admin' : body.roles.includes('captain') ? 'captain' : 'customer';
+  notify(
+    noticeEmail({
+      to: body.email,
+      title: result.created ? 'You have been added to Dhondo' : 'You have new access on Dhondo',
+      lines: [
+        `Our team gave you access to ${body.roles.map((r) => links[r].label).join(', ')}.`,
+        'Sign in with this email address. We will send you a 6-digit code; there is no password.',
+      ],
+      cta: { label: 'Sign in', url: links[main].url },
+    }),
+  );
+  return result;
+}
+
+async function addUserWithRoles(body: InviteUserBody): Promise<{ user: PublicUser; created: boolean }> {
+  const { users } = await db();
+  const now = new Date();
+  const existing = await users.findOne({ email: body.email });
+  if (existing) {
+    const after = await users.findOneAndUpdate(
+      { _id: existing._id },
+      {
+        $addToSet: { roles: { $each: body.roles } },
+        $set: { updatedAt: now, ...(body.name && !existing.name ? { name: body.name } : {}) },
+      },
+      { returnDocument: 'after' },
+    );
+    return { user: toPublicUser(after ?? existing), created: false };
+  }
+  const user: UserDoc = {
+    _id: new ObjectId(),
+    email: body.email,
+    name: body.name ?? null,
+    phone: null,
+    cityId: null,
+    area: null,
+    roles: [...new Set<Role>(body.roles)],
+    status: 'active',
+    createdAt: now,
+    updatedAt: now,
+    lastSignInAt: null,
+  };
+  await users.insertOne(user);
+  return { user: toPublicUser(user), created: true };
+}
+
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export async function listUsers(query: ListUsersQuery): Promise<Paginated<PublicUser>> {
+  const { users } = await db();
+  const filter: Filter<UserDoc> = {};
+  if (query.role) filter.roles = query.role;
+  if (query.q) {
+    const pattern = new RegExp(escapeRegex(query.q), 'i');
+    filter.$or = [{ email: pattern }, { name: pattern }];
+  }
+  const [items, total] = await Promise.all([
+    users
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip((query.page - 1) * PAGE_SIZE)
+      .limit(PAGE_SIZE)
+      .toArray(),
+    users.countDocuments(filter),
+  ]);
+  return { items: items.map(toPublicUser), page: query.page, pageSize: PAGE_SIZE, total };
+}
+
+/** Admin changes to someone's roles or status. Admins can't lock themselves out. */
+export async function updateUser(
+  actorId: ObjectId,
+  targetId: ObjectId,
+  change: UpdateUserBody,
+): Promise<PublicUser> {
+  const isSelf = actorId.equals(targetId);
+  if (isSelf && change.status === 'blocked') {
+    throw new ApiError(400, 'not_yourself', "You can't block yourself.");
+  }
+  if (isSelf && change.roles && !change.roles.includes('admin')) {
+    throw new ApiError(400, 'not_yourself', "You can't remove your own admin role.");
   }
 
+  const set: Partial<UserDoc> = { updatedAt: new Date() };
+  if (change.roles) set.roles = [...new Set<Role>(change.roles)];
+  if (change.status) set.status = change.status;
+
+  const before = await (await db()).users.findOneAndUpdate(
+    { _id: targetId },
+    { $set: set },
+    { returnDocument: 'before' },
+  );
+  if (!before) throw new ApiError(404, 'not_found', 'No one with that id.');
+  const after: UserDoc = { ...before, ...set };
+
+  // Blocking someone, or taking a role away, signs them out everywhere right away.
+  const lostARole = before.roles.some((role) => !after.roles.includes(role));
+  if (after.status === 'blocked' || lostARole) await revokeAllSessions(targetId);
+  return toPublicUser(after);
+}
+
+export async function userStats(): Promise<AdminStats> {
+  const { users, sessions, captainProfiles, jobs, reviews } = await db();
   const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx
-      .update(users)
-      .set({
-        status: 'deleted',
-        email: `deleted-${userId}@deleted.dhondo.invalid`,
-        name: null,
-        phone: null,
-        avatarUrl: null,
-        deletedAt: now,
-      })
-      .where(eq(users.id, userId));
-    await tx.delete(authIdentities).where(eq(authIdentities.userId, userId));
-    await tx.delete(userRoles).where(eq(userRoles.userId, userId));
-    await tx
-      .update(sessions)
-      .set({ revokedAt: now, revokedReason: 'account_deleted' })
-      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
-    await tx.insert(authEvents).values({
-      userId,
-      type: 'account_deleted',
-      ip: ctx.ip,
-      userAgent: ctx.userAgent,
-    });
-  });
+  const [
+    total,
+    customers,
+    captains,
+    admins,
+    blocked,
+    activeSessions,
+    captainsWaiting,
+    captainsApproved,
+    openJobs,
+    bookedJobs,
+    doneJobs,
+    reviewCount,
+    hiddenReviews,
+  ] = await Promise.all([
+    users.countDocuments(),
+    users.countDocuments({ roles: 'customer' }),
+    users.countDocuments({ roles: 'captain' }),
+    users.countDocuments({ roles: 'admin' }),
+    users.countDocuments({ status: 'blocked' }),
+    sessions.countDocuments({ revokedAt: null, expiresAt: { $gt: now } }),
+    captainProfiles.countDocuments({ status: 'submitted' }),
+    captainProfiles.countDocuments({ status: 'approved' }),
+    jobs.countDocuments({ status: 'open', expiresAt: { $gt: now } }),
+    jobs.countDocuments({ status: 'booked' }),
+    jobs.countDocuments({ status: 'done' }),
+    reviews.countDocuments(),
+    reviews.countDocuments({ status: 'hidden' }),
+  ]);
+  return {
+    total,
+    customers,
+    captains,
+    admins,
+    blocked,
+    activeSessions,
+    captainsWaiting,
+    captainsApproved,
+    openJobs,
+    bookedJobs,
+    doneJobs,
+    reviews: reviewCount,
+    hiddenReviews,
+  };
 }

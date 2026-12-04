@@ -1,0 +1,29 @@
+{
+  "name": "@dhondo/admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3002",
+    "build": "next build",
+    "start": "next start --port 3002",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dhondo/auth-kit": "workspace:*",
+    "@dhondo/shared": "workspace:*",
+    "@dhondo/ui": "workspace:*",
+    "@untitledui/icons": "^0.0.23",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-aria-components": "^1.21.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The Untitled UI components are written without this check; keep them as they ship.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["src"]
+}

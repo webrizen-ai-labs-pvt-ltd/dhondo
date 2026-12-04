@@ -1,0 +1,48 @@
+{
+  "name": "@dhondo/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./base/*": "./src/components/base/*.tsx",
+    "./application/*": "./src/components/application/*.tsx",
+    "./foundations/*": "./src/components/foundations/*.tsx",
+    "./dhondo/*": "./src/components/dhondo/*.tsx",
+    "./providers/*": "./src/providers/*.tsx",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./utils/*": "./src/utils/*.ts",
+    "./styles/*": "./src/styles/*",
+    "./fonts": "./src/fonts.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dhondo/shared": "workspace:*",
+    "@tailwindcss/typography": "^0.5.20",
+    "@untitledui/file-icons": "^0.0.9",
+    "@untitledui/icons": "^0.0.23",
+    "input-otp": "^1.5.0",
+    "react-aria": "^3.52.1",
+    "react-aria-components": "^1.21.1",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss-animate": "^1.0.7",
+    "tailwindcss-react-aria-components": "^2.2.0"
+  },
+  "peerDependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "^4.3.3"
+  }
+}

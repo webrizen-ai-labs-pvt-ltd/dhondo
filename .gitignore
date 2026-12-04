@@ -1,27 +1,25 @@
-# Dependencies
+# dependencies
 node_modules/
 
-# Build output
+# build output
+.next/
+out/
 dist/
-.turbo/
 *.tsbuildinfo
+next-env.d.ts
 coverage/
 
-# Environment files (never commit secrets; commit .env.example instead)
+# env files: never commit secrets, commit .env.example instead
 .env
 .env.*
 !.env.example
 
-# Supabase local
-supabase/.branches/
-supabase/.temp/
-
-# OS / editor
+# os / editor
 .DS_Store
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
 
-# Logs
+# logs
 *.log

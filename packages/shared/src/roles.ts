@@ -1,7 +1,6 @@
-import { z } from 'zod';
+/** Who someone is on Dhondo. One person can hold more than one role. */
+export const ROLES = ['customer', 'captain', 'admin'] as const;
+export type Role = (typeof ROLES)[number];
 
-/** Who a user is on Dhondo. One account can hold more than one role. */
-export const USER_ROLES = ['customer', 'captain', 'admin'] as const;
-
-export const userRoleSchema = z.enum(USER_ROLES);
-export type UserRole = z.infer<typeof userRoleSchema>;
+export const isRole = (value: unknown): value is Role =>
+  typeof value === 'string' && (ROLES as readonly string[]).includes(value);

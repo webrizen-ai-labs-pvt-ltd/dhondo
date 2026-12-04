@@ -1,40 +1,41 @@
-import type { ClientApp } from '@dhondo/shared';
-import { escapeHtml, layout, type RenderedEmail } from './layout.ts';
+import { APP_INFO, type AppId } from '@dhondo/shared';
+import type { Email } from '../lib/mailer';
+import { brand, escapeHtml, layout } from './layout';
 
-const MESSAGES: Record<ClientApp, { en: string; hi: string }> = {
-  customer: {
-    en: 'Find trusted local professionals for repairs, cleaning, tailoring and more, right when you need them.',
-    hi: 'मरम्मत, सफ़ाई, सिलाई और बहुत कुछ के लिए भरोसेमंद लोकल कारीगर ढूंढें, जब भी ज़रूरत हो।',
+const copy: Record<AppId, { title: string; lines: string[] }> = {
+  web: {
+    title: 'Welcome to Dhondo',
+    lines: [
+      'Plumbers, electricians, house help, repairs: find trusted people near you, with clear prices.',
+      'Your account is ready. Sign in any time with just your email.',
+    ],
   },
   captain: {
-    en: 'Complete your profile and verification to start getting jobs near you. Dhondo takes no commission on your earnings.',
-    hi: 'अपने पास काम पाना शुरू करने के लिए अपनी प्रोफ़ाइल और वेरिफ़िकेशन पूरा करें। Dhondo आपकी कमाई पर कोई कमीशन नहीं लेता।',
+    title: 'Welcome aboard, Captain',
+    lines: [
+      'Thanks for joining Dhondo as a Captain. Dhondo is free for Captains: no commission on what you earn.',
+      'Next, our team will check your details. We will email you when your profile is live.',
+    ],
   },
   admin: {
-    en: 'Your Dhondo admin access is ready.',
-    hi: 'आपका Dhondo एडमिन एक्सेस तैयार है।',
+    title: 'Welcome to the squad',
+    lines: ['You now have access to the Dhondo admin panel. Handle it with care.'],
   },
 };
 
-export function welcomeEmail({
-  name,
-  app,
-}: {
-  name: string | null;
-  app: ClientApp;
-}): RenderedEmail {
-  const greetingEn = name ? `Welcome to Dhondo, ${name}!` : 'Welcome to Dhondo!';
-  const greetingHi = 'Dhondo में आपका स्वागत है!';
-  const message = MESSAGES[app];
+export function welcomeEmail(to: string, app: AppId, appUrl: string): Email {
+  const { title, lines } = copy[app];
+  const body = `
+    <p style="margin:0 0 16px 0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">${escapeHtml(title)}</p>
+    ${lines.map((l) => `<p style="margin:0 0 16px 0;">${escapeHtml(l)}</p>`).join('')}
+    <p style="margin:8px 0 0 0;">
+      <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:${brand.ink};color:${brand.paper};text-decoration:none;font-weight:600;">Open ${escapeHtml(APP_INFO[app].label)}</a>
+    </p>`;
 
-  const html = layout(`
-    <h1 style="margin:0 0 4px;font-size:20px;">${escapeHtml(greetingEn)}</h1>
-    <p style="margin:0 0 16px;font-size:18px;">${greetingHi}</p>
-    <p style="margin:0 0 8px;">${message.en}</p>
-    <p style="margin:0;">${message.hi}</p>
-  `);
-
-  const text = [greetingEn, greetingHi, '', message.en, message.hi].join('\n');
-
-  return { subject: 'Welcome to Dhondo / Dhondo में आपका स्वागत है', html, text };
+  return {
+    to,
+    subject: title,
+    html: layout({ preview: lines[0] ?? title, body }),
+    text: [title, '', ...lines, '', appUrl].join('\n'),
+  };
 }

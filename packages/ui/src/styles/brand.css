@@ -1,0 +1,299 @@
+/*
+ * Dhondo brand on top of Untitled UI's theme.
+ * Source: brand/dhondo-brand-guidelines.pdf (v1.0, October 2026).
+ *
+ * Ink #15162E · Marigold #F2B53C · Marigold Deep #E0A020 · Mist #EBEFFA · Slate #6D6A72
+ * Mist (#EBEFFA) is the background behind all text content. Paper stays for
+ * light text on dark surfaces. Proportion: Mist 60 · Ink 30 · Marigold 10.
+ * Marigold is a highlight, never a background for long text.
+ */
+
+@theme {
+  /* type: Stoke for headings, Geist for text and UI, Anek Devanagari for Hindi and Marathi */
+  --font-body: var(--font-geist), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-stoke), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-geist), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-serif: var(--font-stoke), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, Consolas, monospace;
+  --font-devanagari: var(--font-anek-devanagari), var(--font-geist), sans-serif;
+
+  /* brand colours as plain utilities: bg-ink, text-marigold, bg-paper ... */
+  --color-ink: #15162e;
+  --color-ink-soft: #2a2b47;
+  --color-marigold: #f2b53c;
+  --color-marigold-deep: #e0a020;
+  --color-paper: #f6f2ea;
+  --color-mist: #ebeffa;
+  --color-mist-deep: #dfe5f4;
+  --color-mist-line: #d3dbee;
+  --color-slate: #6d6a72;
+
+  /* Untitled UI's brand scale, rebuilt around marigold (400) and marigold deep (500) */
+  --color-brand-25: #fffcf5;
+  --color-brand-50: #fef8ea;
+  --color-brand-100: #fdefcb;
+  --color-brand-200: #fbe09a;
+  --color-brand-300: #f7cc66;
+  --color-brand-400: #f2b53c;
+  --color-brand-500: #e0a020;
+  --color-brand-600: #c07f12;
+  --color-brand-700: #9a6010;
+  --color-brand-800: #7a4b13;
+  --color-brand-900: #643f14;
+  --color-brand-950: #3a2207;
+
+  /* Primary actions are ink with paper text: marigold under white text fails contrast. */
+  --color-bg-brand-solid: var(--color-ink);
+  --color-bg-brand-solid_hover: var(--color-ink-soft);
+  --color-bg-brand-section: var(--color-ink);
+  --color-bg-brand-section_subtle: var(--color-ink-soft);
+
+  --color-text-primary: var(--color-ink);
+  --color-text-secondary: #34354d;
+  --color-text-tertiary: var(--color-slate);
+  --color-text-brand-secondary: var(--color-brand-700);
+  --color-text-brand-tertiary: var(--color-brand-600);
+
+  /* focus rings and brand borders glow marigold */
+  --color-focus-ring: var(--color-marigold-deep);
+  --color-border-brand: var(--color-marigold-deep);
+  --color-border-brand_alt: var(--color-brand-600);
+  --color-fg-brand-primary: var(--color-marigold-deep);
+  --color-fg-brand-secondary: var(--color-marigold);
+
+  /* serif headlines sit a touch tight; Geist wordmark keeps -3% */
+  --tracking-headline: -0.015em;
+  --tracking-wordmark: -0.03em;
+
+  /* buttons: a bright top edge and a soft drop, so they read as pressed glass */
+  --shadow-skeuomorphic: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(0 0 0 / 0.1), inset 0 -2px 0 rgb(0 0 0 / 0.08);
+  --shadow-xs-skeuomorphic: var(--shadow-skeuomorphic), 0 1px 2px rgb(21 22 46 / 0.08), 0 8px 16px -10px rgb(21 22 46 / 0.45);
+
+  /* page and card surfaces */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: var(--color-mist);
+  --color-border-secondary: var(--color-mist-line);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-mist);
+    color: var(--color-ink);
+    line-height: 1.55;
+  }
+
+  /* Hindi headlines are set 10% smaller than Latin ones. */
+  :lang(hi),
+  :lang(mr) {
+    font-family: var(--font-devanagari);
+  }
+
+  ::selection {
+    background-color: var(--color-marigold);
+    color: var(--color-ink);
+  }
+}
+
+@utility font-devanagari {
+  font-family: var(--font-devanagari);
+}
+
+/*
+ * Display headings in Stoke. It is wide, so it sits tighter and a size smaller
+ * than a normal serif. It has no italics: <em> becomes the light weight instead.
+ */
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+  & em {
+    font-style: normal;
+    font-weight: 300;
+  }
+}
+
+/* The logo wordmark stays Geist, as in the brand files. */
+@utility wordmark {
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wordmark);
+}
+
+/* Small uppercase label above headings. */
+@utility eyebrow {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* A soft paper-fibre texture over the whole page, fixed so it never scrolls. */
+@utility page-texture {
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.7;
+    mix-blend-mode: multiply;
+    background-image:
+      radial-gradient(1200px 600px at 85% -10%, rgb(242 181 60 / 0.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 30%, rgb(21 22 46 / 0.06), transparent 60%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.09 0 0 0 0 0.18 0 0 0 0.09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/*
+ * A raised card: white on mist, hairline border, a light top edge and a long
+ * soft shadow. Used for every content panel.
+ */
+@utility surface-card {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.86)),
+    var(--color-mist);
+  border: 1px solid rgb(211 219 238 / 0.9);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255),
+    0 1px 2px rgb(21 22 46 / 0.04),
+    0 12px 32px -12px rgb(21 22 46 / 0.12);
+}
+
+/*
+ * Liquid glass: a translucent pill with a bright rim, an inner sheen and a
+ * coloured under-glow. Set --glass-tint for the glow colour.
+ */
+@utility liquid-glass {
+  --glass-tint: rgb(242 181 60 / 0.55);
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.04) 48%, rgb(255 255 255 / 0.08)),
+    rgb(21 22 46 / 0.55);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 10px 30px -10px var(--glass-tint),
+    0 2px 6px rgb(0 0 0 / 0.25);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 1px 10% auto;
+    height: 45%;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent);
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
+/* Grain overlay for gradient mesh sections: adds depth without a texture file. */
+@utility grain {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.08;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/*
+ * The active tab in the header: a mist "folder tab" that rises out of the page.
+ * The two pseudo-elements are the concave shoulders where it meets the ink strip.
+ */
+@utility folder-tab {
+  --shoulder: 14px;
+  /* --tab-bg / --tab-shine let a page recolour the active tab (the web home page follows its scroll stage) */
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / var(--tab-shine, 0.9));
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: var(--shoulder);
+    height: var(--shoulder);
+    pointer-events: none;
+  }
+  &::before {
+    left: calc(var(--shoulder) * -1);
+    background: radial-gradient(circle at 0 0, transparent calc(var(--shoulder) - 0.5px), var(--tab-bg, var(--color-mist)) var(--shoulder));
+  }
+  &::after {
+    right: calc(var(--shoulder) * -1);
+    background: radial-gradient(circle at 100% 0, transparent calc(var(--shoulder) - 0.5px), var(--tab-bg, var(--color-mist)) var(--shoulder));
+  }
+}
+
+/*
+ * Icon tiles: little bevelled blocks with grain. Light tiles are pressed
+ * porcelain on mist; ink tiles are lacquer with a marigold glyph that glows.
+ */
+@utility icon-tile {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  background: linear-gradient(160deg, #ffffff 0%, #f3f6fd 45%, var(--color-mist-deep) 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 0 rgb(21 22 46 / 0.06),
+    0 0 0 1px rgb(211 219 238),
+    0 6px 14px -6px rgb(21 22 46 / 0.22),
+    0 2px 3px rgb(21 22 46 / 0.06);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.55;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.11 0 0 0 0 0.2 0 0 0 0.16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 50% 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.8), transparent);
+  }
+  & > svg {
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.9));
+  }
+}
+
+@utility icon-tile-ink {
+  color: var(--color-marigold);
+  background:
+    radial-gradient(120% 90% at 30% 0%, rgb(242 181 60 / 0.22), transparent 55%),
+    linear-gradient(160deg, #2c2e52 0%, var(--color-ink) 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35),
+    0 0 0 1px rgb(21 22 46),
+    0 8px 18px -8px rgb(21 22 46 / 0.6),
+    0 0 24px -6px rgb(242 181 60 / 0.35);
+  &::before {
+    mix-blend-mode: overlay;
+    opacity: 0.6;
+  }
+  &::after {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent);
+  }
+  & > svg {
+    filter: drop-shadow(0 0 6px rgb(242 181 60 / 0.55));
+  }
+}

@@ -1,154 +1,90 @@
 # Architecture
 
-## The big picture
-
-```mermaid
-flowchart LR
-  subgraph Clients
-    CA[Customer app<br/>Expo]
-    CW[Customer website<br/>Next.js]
-    KA[Captain app<br/>Expo]
-    AD[Admin panel<br/>Next.js]
-  end
-
-  API[Dhondo API<br/>Fastify]
-
-  subgraph Supabase
-    PG[(Postgres + PostGIS)]
-    ST[(Storage)]
-  end
-
-  CA & CW & KA & AD --> API
-  API --> PG
-  API --> ST
-  API --> MAIL[Email<br/>Nodemailer + SMTP]
-  API --> PUSH[Push notifications<br/>Firebase]
-  API --> RZP[Razorpay<br/>Dhondo's own products only]
+```
+ browser ──► web (3000) ─┐
+ browser ──► captain (3001) ─┼──► api (4000) ──► MongoDB Atlas
+ browser ──► admin (3002) ─┘        └──────► SMTP (Nodemailer)
 ```
 
-- **All apps talk only to the Dhondo API.** No app connects to the database directly.
-- **One database** (Supabase Postgres) holds everything. PostGIS finds Captains near a customer.
-- **Supabase Storage** holds files. KYC documents go in a private bucket that only admins can open, via short-lived links.
-- **Background work** (dispatch timers, sending email) runs on **pg-boss**, a queue stored in Postgres, so no Redis is needed.
-- **Email** is for OTPs, confirmations, receipts and summaries. **Push** is for anything urgent, like a new job for a Captain.
+## The pieces
 
-## Packages
+- **apps/api** is a Next.js app made only of route handlers under `src/app/v1`. It owns the database, email and every auth decision. Code is grouped by feature in `src/modules` (`auth`, `users`), with small helpers in `src/lib` (env, db, http, crypto, rate-limit, mailer).
+- **apps/web, apps/captain, apps/admin** are Next.js frontends. Each has a `proxy.ts` (Next 16's middleware), `src/lib/auth.ts` (one `createAuth()` call that lists the public pages), `src/app/actions.ts` (server actions) and its pages.
+- **packages/auth-kit** is everything the three frontends share for sign-in: the api client, the cookie helpers, the proxy that keeps the pass fresh, and `viewer()` / `requireViewer()` for pages.
+- **packages/shared** is plain TypeScript used on both sides: roles, app ids, types, the zod schemas in `no-cap/`, the ML-DSA pass (`pass/`) and the changelog parser.
+- **packages/ui** holds the Untitled UI React components (copied in, re-themed with the brand), the brand CSS, fonts, and Dhondo's own components (`components/dhondo`: logo, gradient mesh, sign-in card, headers, account panel, changelog view).
 
-| Package           | Purpose                       | Used by          |
-| ----------------- | ----------------------------- | ---------------- |
-| `apps/api`        | HTTP API, business rules      | Every client     |
-| `packages/db`     | Tables, migrations, DB client | API              |
-| `packages/shared` | Types, Zod schemas, constants | API and all apps |
-| `packages/config` | TypeScript settings           | Everything       |
+## Backend for frontend
 
-Workspace packages ship TypeScript source. The API's production build (`tsup`) bundles them into a single file.
+The browser never calls the api. Pages and server actions in each frontend call it from the server with
+`apiFetch()`, which adds the `x-dhondo-key` header (the shared `INTERNAL_API_KEY`) and the visitor's IP.
+The api rejects any request without that key. This keeps the api off the public internet's attack surface
+and keeps tokens out of browser JavaScript.
 
-## Job lifecycle
+## Data
 
-The allowed moves are defined once in `packages/shared/src/jobs.ts` (`JOB_TRANSITIONS`).
+MongoDB, database `dhondo`. Collections:
 
-```mermaid
-stateDiagram-v2
-  [*] --> requested
-  requested --> broadcasting: free mode
-  requested --> assigned: direct mode (Plus)
-  broadcasting --> assigned: a Captain accepted
-  broadcasting --> expired: nobody accepted
-  assigned --> on_the_way
-  on_the_way --> in_progress
-  in_progress --> completed
-  requested --> cancelled
-  broadcasting --> cancelled
-  assigned --> cancelled
-  on_the_way --> cancelled
-  in_progress --> cancelled
-  completed --> [*]
-  cancelled --> [*]
-  expired --> [*]
-```
+| Collection         | Holds                                                         | Expires                  |
+| ------------------ | ------------------------------------------------------------- | ------------------------ |
+| `users`            | email, name, phone, city, area, roles, status, timestamps     | never                    |
+| `sessions`         | SHA3-256 of the session token, app, device, IP                | TTL index on `expiresAt` |
+| `otps`             | HMAC of the sign-in code, tries left                          | TTL index, 10 minutes    |
+| `rate-limits`      | counters per key and window                                   | TTL index on window end  |
+| `services`         | what Dhondo offers (admins manage; never deleted, switched off) | never                  |
+| `cities`           | where (admins manage; `active` = live)                        | never                    |
+| `captain-profiles` | one per Captain (`_id` = user id): skills, bio, ID type + last 4, review history, rating totals | never |
+| `jobs`             | customers' requests and what happened to them                 | never                    |
+| `offers`           | a Captain's visit fee and note on a job (one per Captain per job) | never                |
+| `reviews`          | a customer's rating of the Captain, one per job; admins can hide | never                 |
+| `files.*`          | GridFS: uploaded photos, with owner and kind in the metadata  | ID photos: deleted once an admin decides |
 
-## Authentication (M1)
+Indexes are created once per process on first use (`src/lib/db.ts`). A fresh database is seeded with the
+six services on the website; cities are added by admins in the admin panel.
 
-Code: `apps/api/src/modules/auth`. Decision: ADR 0006.
+## How a job flows
 
-```mermaid
-sequenceDiagram
-  participant App
-  participant API
-  participant DB as Postgres
-  participant Mail as Email (SMTP)
-  participant G as Google
+1. A **Captain** signs up in the Captain app and fills in the onboarding wizard (about, skills, city
+   and area, ID photo + selfie), then sends it for review.
+2. An **admin** opens the queue in the admin panel, compares the ID with the selfie, and approves,
+   asks for changes, or rejects, with a note that is emailed to the Captain. Approving or rejecting
+   deletes the ID photos; only the ID type and last 4 characters are kept.
+3. A **customer** adds their mobile number, city and area, then posts a request (service, what
+   needs doing, when, photos). Approved Captains with that skill in that city are emailed.
+4. Captains send **offers**: a visit fee and a note. The customer compares them (rating, jobs done,
+   experience) and books one. Only then do both see each other's phone numbers.
+5. Either side marks the job **done** (or cancels, with a reason). The customer **rates** the Captain;
+   admins can hide a review, which recounts the Captain's rating.
 
-  alt Email code
-    App->>API: POST /auth/email/request-code {email}
-    API->>DB: store keyed hash of 6-digit code (10 min)
-    API->>Mail: send code
-    App->>API: POST /auth/email/verify-code {email, code, app}
-  else Google
-    App->>G: Google Sign-In
-    G-->>App: ID token
-    App->>API: POST /auth/google {idToken, app}
-    API->>G: verify token was issued for Dhondo
-  end
-  API->>DB: find or create user, apply role rules, create session
-  API-->>App: accessToken (15 min) + refreshToken (rotating)
-```
+Dhondo never handles money: the customer pays the Captain directly. The rules for each step live in
+`packages/shared/src/no-cap/` (shared by the api and the apps) and `apps/api/src/modules/`.
 
-**Tables:** `users`, `user_roles`, `auth_identities` (how each user signs in), `email_otps`, `sessions` (one per device), `auth_events` (security log).
+## The hero
 
-**Role rules**
+`apps/web/src/components/main-character` draws the home page hero as one framed ink card: a calmed WebGL
+gradient mesh (`@dhondo/ui/dhondo/gradient-mesh`), a giant serif "dhondo", and in front of it a three.js
+model of the logo (`binoculars.tsx`), extruded from the real SVG path, in pearl lacquer with glass lenses.
+It turns towards the pointer, its pupils track it and widen up close, and it blinks. The 3D scene loads only
+in the browser, pauses when scrolled away, and holds still with reduced motion.
 
-| Signed in from | New user gets        | Existing user                                                           |
-| -------------- | -------------------- | ----------------------------------------------------------------------- |
-| Customer app   | `customer`           | `customer` added if missing                                             |
-| Captain app    | `captain`            | `captain` added if missing                                              |
-| Admin panel    | Refused (no sign-up) | Must already have `admin`, and an email in `ADMIN_EMAIL_DOMAINS` if set |
+## Home page motion
 
-- Admin powers only count in **admin-panel sessions** (12 hours). An admin using the customer app is just a customer there.
-- Every protected request re-checks the session and account status in the database, so logout, suspension and role changes apply immediately.
-- **Tokens:** the access token (JWT) lasts 15 minutes. The refresh token is rotated on every use; reusing an old one ends that device's session.
-- **Guarding a route:** `preHandler: requireAuth()` for any logged-in user, `requireAuth('admin')` or `requireAuth('captain')` for a role.
+The rest of the home page lives in `apps/web/src/components/home`, one file per section, built from small
+pieces in `apps/web/src/components/motion`: `fluid-scroll` (Lenis smooth scrolling for the whole web app),
+`blur-reveal` (headings that arrive word by word out of a blur), `parallax-photo` (a photo that drifts
+inside its frame) and `tilt-card` (3D tilt towards the pointer). Scroll effects use `motion/react`
+(`useScroll`, `useTransform`, `useSpring`). Every effect turns off with reduced motion.
 
-## Errors
+Each section names a stage (`data-stage="ink" | "mist" | "paper"`). `motion/stage-controller.tsx` puts the
+stage of whichever section crosses the middle of the screen on `<html>`, and `app/globals.css` maps it to
+registered colour properties (`--stage-bg`, `--stage-fg`, …) that the browser animates. Text on the open page
+uses the matching utilities (`text-stage-fg`, `text-stage-muted`, `text-stage-accent`, `bg-stage-line`) so it
+always reads on the current background. The header's active tab uses `--tab-bg`, so it changes colour with the page.
 
-Every error response has the same shape. Apps branch on `code`, never on `message`:
+Photos are listed once in `home/photos.ts`. They come from Unsplash under its free licence and are shown as
+the kind of work Dhondo is for, never as real Captains. They are hotlinked for now
+(`images.remotePatterns` in `next.config.ts`); copy them into the app before launch.
 
-```json
-{ "error": { "code": "invalid_code", "message": "The code is wrong or has expired" } }
-```
+## Versions and changelogs
 
-Expected errors are listed in `apps/api/src/lib/errors.ts`.
-
-## Testing
-
-- API tests use `app.inject` (fake HTTP requests; no network).
-- Each test file gets its own **in-memory Postgres (PGlite)** with all migrations applied (`@dhondo/db/testing`). No Docker needed.
-- Email goes to an in-memory mailer, and Google is faked, so tests need no internet.
-
-## Captain verification levels
-
-| Level     | Checks                           | Can take jobs? | Shown to                                                 |
-| --------- | -------------------------------- | -------------- | -------------------------------------------------------- |
-| `pending` | None yet                         | No             | —                                                        |
-| `basic`   | Aadhaar + selfie match + contact | Yes            | Everyone                                                 |
-| `assured` | Full background + skill checks   | Yes            | Everyone, and bookable directly by Dhondo Plus customers |
-
-## Environments
-
-|            | Database                             | How to run                                          |
-| ---------- | ------------------------------------ | --------------------------------------------------- |
-| Local      | Supabase in Docker (`pnpm db:start`) | `pnpm dev`                                          |
-| Production | Hosted Supabase project              | Built API (`pnpm build`, then `node dist/index.js`) |
-
-## Roadmap (milestones)
-
-| #   | Milestone                                              | Status   |
-| --- | ------------------------------------------------------ | -------- |
-| M0  | Monorepo, API skeleton, health checks, docs            | ✅ Done  |
-| M1  | Auth: Google sign-in, email OTP, roles, sessions       | ✅ Done  |
-| M2  | Service catalog + keyword search (Hinglish dictionary) | Next     |
-| M3  | Captain onboarding, KYC uploads, admin approval        |          |
-| M4  | Jobs, broadcast dispatch, realtime updates, push       |          |
-| M5  | Razorpay, Dhondo Plus, direct booking                  |          |
-| M6  | Ratings, reviews, Captain referral program             |          |
-| —   | Captain app, Customer app, Admin panel                 | After M6 |
+Each app has its own version (in its `package.json`) and `CHANGELOG.md`. See [releases.md](releases.md).

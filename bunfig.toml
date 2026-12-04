@@ -1,0 +1,3 @@
+[install]
+# one shared node_modules at the root: keeps next.js, react and three on a single copy
+linker = "hoisted"

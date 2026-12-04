@@ -1,4 +1,9 @@
 {
-  "extends": "@dhondo/config/tsconfig.node.json",
-  "include": ["src", "test", "tsup.config.ts", "vitest.config.ts"]
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["next-env.d.ts", "src", "next.config.ts", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
 }

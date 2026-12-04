@@ -1,49 +1,42 @@
-# Contributing to Dhondo
+# Contributing
 
-## Before you start
+## Naming
 
-1. Read [README.md](README.md) to set up your machine.
-2. Read [docs/architecture.md](docs/architecture.md) and the [decision records](docs/decisions/).
-3. Discuss non-trivial changes with the team before writing code.
+- Files and folders: `lowercase-kebab-case`, always (`sign-in-card.tsx`, `session.service.ts`).
+- A few folders carry a little Gen Z flavour. Keep it to a few, and only where the meaning stays obvious:
 
-## Branches
+| Name                   | Means                                   |
+| ---------------------- | --------------------------------------- |
+| `no-cap/`              | zod validation schemas (no lies allowed) |
+| `/v1/vibe-check`       | api health check                        |
+| `main-character/`      | the home page hero                      |
+| `/squad` (admin)       | user management                         |
+| `glow-up`              | the release script                      |
 
-- `main` is always working and deployable.
-- Create a branch per change: `feat/captain-onboarding`, `fix/otp-expiry`, `docs/api-reference`.
-- Open a pull request into `main`. Keep it small and focused.
+## Code
 
-## Commit messages
+- TypeScript, strict. Run `bun run typecheck` and `bun test` before you push.
+- Prettier formats everything except the copied Untitled UI components (see `.prettierignore`), which stay as close to upstream as possible.
+- Shared logic goes in `packages/*`. An app never imports from another app.
+- The api is only called by the frontends' servers (server components, server actions, route handlers), never by the browser.
+- Validate every input with a schema from `packages/shared/src/no-cap`.
 
-We use [Conventional Commits](https://www.conventionalcommits.org/):
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org), scoped to the app or package:
 
 ```
-feat(api): add email OTP login
-fix(db): correct captain location index
-docs: add decision record for referral program
-chore: bump fastify to 5.13
+feat(web): add service search
+fix(api): stop double-sending sign-in codes
+chore(release): web@0.2.0
 ```
 
-Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
-Scopes: `api`, `db`, `shared`, `admin`, `web`, `customer-app`, `captain-app`.
+## Changelogs
 
-## Code style
+Each app has its own `CHANGELOG.md`, and they are shown publicly on `/changelog`.
 
-- TypeScript strict mode. No `any` unless there is a comment explaining why.
-- Prettier formats the code (`pnpm format`). Don't argue with it.
-- Validate external input with Zod.
-- Comments explain **why**, not what.
-- Put shared types and constants in `packages/shared`, not in a single app.
+- Add a line under `## [Unreleased]` in the same pull request as the change.
+- Write for the people who use the app, not for developers. "You can now sign out of other devices" beats "add DELETE /v1/me/sessions".
+- Use the Keep a Changelog headings: Added, Changed, Deprecated, Removed, Fixed, Security.
 
-## Before opening a pull request
-
-```bash
-pnpm typecheck
-pnpm test
-pnpm format:check
-```
-
-## Keeping records
-
-- **Changed behaviour?** Add a line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
-- **Made a big decision** (new service, new library, change of approach)? Add a record in `docs/decisions/` (copy the format of an existing one).
-- **Finished a chunk of work?** Add or extend today's file in `docs/dev-log/`.
+See [docs/releases.md](docs/releases.md) for how to cut a release.

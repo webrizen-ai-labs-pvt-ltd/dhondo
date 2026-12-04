@@ -1,29 +1,32 @@
-import nodemailer from 'nodemailer';
-import type { Env } from '../config/env.ts';
+import nodemailer, { type Transporter } from 'nodemailer';
+import { env } from './env';
 
-export interface Mail {
+export interface Email {
   to: string;
   subject: string;
   html: string;
   text: string;
 }
 
-/** Anything that can send an email. Tests use an in-memory version instead of SMTP. */
-export interface Mailer {
-  send(mail: Mail): Promise<void>;
+let transporter: Transporter | undefined;
+
+function smtp(): Transporter {
+  const e = env();
+  transporter ??= nodemailer.createTransport({
+    host: e.SMTP_HOST,
+    port: e.SMTP_PORT,
+    // 465 is TLS from the first byte; 587 upgrades with STARTTLS.
+    secure: e.SMTP_PORT === 465,
+    requireTLS: e.SMTP_PORT !== 465,
+    auth: { user: e.SMTP_USER, pass: e.SMTP_PASS },
+  });
+  return transporter;
 }
 
-export function createSmtpMailer(env: Env): Mailer {
-  const transporter = nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    secure: env.SMTP_SECURE,
-    ...(env.SMTP_USER && { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } }),
-  });
-
-  return {
-    async send(mail) {
-      await transporter.sendMail({ from: env.MAIL_FROM, ...mail });
-    },
-  };
+export async function sendEmail(email: Email): Promise<void> {
+  if (env().EMAIL_MODE === 'log') {
+    console.info(`\n[email] to ${email.to}\n[email] subject: ${email.subject}\n${email.text}\n`);
+    return;
+  }
+  await smtp().sendMail({ from: env().EMAIL_FROM, ...email });
 }

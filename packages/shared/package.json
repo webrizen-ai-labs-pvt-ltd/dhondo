@@ -1,20 +1,22 @@
 {
   "name": "@dhondo/shared",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Types, Zod schemas and constants shared by the API, web apps and mobile apps.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pass": "./src/pass/pass.ts",
+    "./changelog/read": "./src/changelog/read-changelog.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "zod": "4.6.7"
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
+    "zod": "^4.3.5"
   },
   "devDependencies": {
-    "@dhondo/config": "workspace:*",
-    "@types/node": "24.19.2"
+    "@types/node": "^24.19.4"
   }
 }

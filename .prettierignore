@@ -1,4 +1,12 @@
-pnpm-lock.yaml
-brand/
-supabase/
-**/migrations/
+node_modules
+.next
+bun.lock
+*.pdf
+brand/assets
+# Untitled UI components stay close to upstream
+packages/ui/src/components/base
+packages/ui/src/components/application
+packages/ui/src/components/foundations
+packages/ui/src/components/shared-assets
+packages/ui/src/hooks
+packages/ui/src/utils

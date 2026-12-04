@@ -1,7 +1,0 @@
-packages:
-  - 'apps/*'
-  - 'packages/*'
-
-# Packages allowed to run install scripts (pnpm blocks them by default for safety).
-allowBuilds:
-  esbuild: true

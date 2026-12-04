@@ -1,0 +1,91 @@
+@import '@dhondo/ui/styles/globals.css';
+
+/* Scan this app's own files too. */
+@source '..';
+
+/*
+ * The stage: the page's background and text colours, which change as you
+ * scroll from one section to the next. Each home page section says which
+ * stage it wants (`data-stage`), `StageController` copies the one in the
+ * middle of the screen onto <html>, and these registered properties let the
+ * browser ease from one palette to the next instead of snapping.
+ * Pages without sections keep the default, mist.
+ */
+@property --stage-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ebeffa;
+}
+@property --stage-fg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #15162e;
+}
+@property --stage-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #6d6a72;
+}
+@property --stage-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9a6010;
+}
+@property --stage-line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d3dbee;
+}
+@property --stage-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(242 181 60 / 0.1);
+}
+
+@theme inline {
+  --color-stage: var(--stage-bg);
+  --color-stage-fg: var(--stage-fg);
+  --color-stage-muted: var(--stage-muted);
+  --color-stage-accent: var(--stage-accent);
+  --color-stage-line: var(--stage-line);
+}
+
+html {
+  /* the active folder tab in the header takes the stage's colour, so it always joins the page */
+  --tab-bg: var(--stage-bg);
+  --tab-fg: var(--stage-fg);
+  transition:
+    --stage-bg 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --stage-fg 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --stage-muted 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --stage-accent 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --stage-line 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    --stage-glow 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-stage='paper'] {
+  --stage-bg: #f6f2ea;
+  --stage-line: #e3dccd;
+  --stage-glow: rgb(242 181 60 / 0.18);
+}
+
+html[data-stage='ink'] {
+  --stage-bg: #15162e;
+  --stage-fg: #f6f2ea;
+  --stage-muted: rgb(246 242 234 / 0.62);
+  --stage-accent: #f2b53c;
+  --stage-line: rgb(255 255 255 / 0.14);
+  --stage-glow: rgb(242 181 60 / 0.16);
+  --tab-shine: 0.08;
+}
+
+body {
+  background-color: var(--stage-bg);
+  color: var(--stage-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    transition: none;
+  }
+}

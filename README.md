@@ -1,76 +1,70 @@
 # Dhondo (ढूंढो)
 
-Find trusted local professionals: plumbers, house help, appliance and grinder repair, tailors, dry cleaners and more.
-Built and owned by **Webrizen AI Labs Pvt Ltd**.
+Trusted local help, found quickly. Dhondo connects people with nearby plumbers, electricians,
+house help, repair pros and more ("Captains"), launching city by city across India.
 
-Dhondo is three apps on one backend:
+## What's in here
 
-| App                                                | For                      | Status      |
-| -------------------------------------------------- | ------------------------ | ----------- |
-| **Customer app** (`apps/customer-app`, `apps/web`) | People booking a service | Planned     |
-| **Captain app** (`apps/captain-app`)               | Workers ("Captains")     | Planned     |
-| **Admin panel** (`apps/admin`)                     | Webrizen team            | Planned     |
-| **API** (`apps/api`)                               | All of the above         | In progress |
+One Bun monorepo, four Next.js apps, three shared packages.
 
-## Repository layout
+| Path               | What it is                                                     | Dev port |
+| ------------------ | -------------------------------------------------------------- | -------- |
+| `apps/api`         | The backend: JSON route handlers, MongoDB, email, auth         | 4000     |
+| `apps/web`         | Public website + customer app (3D hero, sign-in, account)      | 3000     |
+| `apps/captain`     | The app for workers ("Captains")                               | 3001     |
+| `apps/admin`       | The team's admin panel (invite-only)                           | 3002     |
+| `packages/shared`  | Types, roles, zod schemas (`no-cap/`), the PQC pass, changelog | –        |
+| `packages/auth-kit`| What every frontend uses to talk to the api and run sign-in    | –        |
+| `packages/ui`      | Untitled UI React components, brand theme, Dhondo components   | –        |
+| `brand/`           | Logo files and the brand guidelines PDF                        | –        |
+| `docs/`            | Architecture, auth, api, releases and decision records         | –        |
 
-```
-apps/
-  api/            Backend API (Fastify + TypeScript)
-packages/
-  config/         Shared TypeScript settings
-  shared/         Types, Zod schemas and constants used by every app
-  db/             Database schema, migrations and client (Drizzle ORM)
-supabase/         Local Supabase config (Postgres + Storage)
-brand/            Logos, colours and fonts
-docs/             Architecture, decision records, setup guides and dev log
-```
+## Get it running
 
-## Getting started
-
-**You need:** Node.js 24+, pnpm 11+, and Docker Desktop (for the local database).
+You need [Bun](https://bun.sh) 1.3 or newer and a MongoDB database (MongoDB Atlas free tier is fine).
 
 ```bash
-pnpm install                         # install everything
-cp apps/api/.env.example apps/api/.env
-pnpm db:start                        # start local Supabase in Docker (first run downloads images)
-pnpm db:migrate                      # create the database tables
-pnpm create-admin you@webrizen.com   # give yourself admin access
-pnpm dev                             # start the API on http://localhost:4000
+bun install
+bun run make-secrets        # creates every .env.local and fills in fresh secrets
 ```
 
-Check it works:
+Then open `apps/api/.env.local` and set:
 
-- http://localhost:4000/health → the API is running
-- http://localhost:4000/health/ready → the API can reach the database
-- http://localhost:4000/docs → **live API documentation**: every endpoint, try them in the browser
-- http://localhost:54323 → Supabase Studio (browse the local database)
-- http://localhost:54324 → Mailpit (every email the API sends locally lands here)
+- `MONGODB_URI`: your Atlas connection string (Atlas → Connect → Drivers).
+- The `SMTP_*` values and `EMAIL_FROM`, or set `EMAIL_MODE="log"` to print sign-in codes in the terminal instead of sending email.
 
-Tests don't need Docker: they run against an in-memory Postgres (PGlite).
+Start everything:
+
+```bash
+bun run dev                 # all four apps
+bun run dev:web             # or one at a time: dev:api, dev:web, dev:captain, dev:admin
+```
+
+The frontends need the api running. Open http://localhost:3000.
+
+### Make yourself an admin
+
+The admin panel is invite-only. Give your email the admin role, then sign in at http://localhost:3002:
+
+```bash
+bun run --cwd apps/api make-admin you@example.com
+```
 
 ## Everyday commands
 
-| Command                                   | What it does                                       |
-| ----------------------------------------- | -------------------------------------------------- |
-| `pnpm dev`                                | Run all apps in watch mode                         |
-| `pnpm test`                               | Run all tests                                      |
-| `pnpm typecheck`                          | Check TypeScript types everywhere                  |
-| `pnpm build`                              | Production build                                   |
-| `pnpm format`                             | Format code with Prettier                          |
-| `pnpm db:start` / `db:stop` / `db:status` | Control local Supabase                             |
-| `pnpm db:generate`                        | Create a migration after changing the schema       |
-| `pnpm db:migrate`                         | Apply migrations (uses `DATABASE_URL`, else local) |
-| `pnpm create-admin <email>`               | Give someone admin-panel access                    |
+```bash
+bun run typecheck           # every app and package
+bun test                    # unit tests
+bun run build               # production build of all four apps
+bun run format              # prettier
+bun run glow-up web minor   # cut a release (see docs/releases.md)
+```
 
-For a hosted database, run migrations with its **direct** connection string (port 5432), not the pooler:
-`DATABASE_URL=postgresql://... pnpm db:migrate`.
+## Read next
 
-## Documentation
-
-- [Architecture](docs/architecture.md): how the pieces fit together
-- [Decision records](docs/decisions/): what we decided and **why**. Read these before changing direction.
-- Setup guides: [Google sign-in](docs/guides/google-sign-in.md), [Email](docs/guides/email.md)
-- [Dev log](docs/dev-log/): what was built, day by day
-- [Changelog](CHANGELOG.md): changes per version
-- [Contributing](CONTRIBUTING.md): code style, branches, commits
+- [docs/architecture.md](docs/architecture.md): how the pieces fit
+- [docs/auth.md](docs/auth.md): sign-in and the post-quantum pass
+- [docs/api.md](docs/api.md): every endpoint
+- [docs/releases.md](docs/releases.md): versions and changelogs
+- [docs/decisions](docs/decisions/README.md): why things are the way they are
+- [CONTRIBUTING.md](CONTRIBUTING.md): naming, commits, changelog rules
